@@ -1,0 +1,22 @@
+{
+  "mode": "no_grad_log",
+  "batch": 16,
+  "n": 60,
+  "accumulate": 3,
+  "ms": 109.027,
+  "images_s": 146.75,
+  "peak_mib": 1741,
+  "scale": 256.0,
+  "host_and_stream_ms": {
+    "wait": 0.124,
+    "transfer": 0.274,
+    "forward": 21.29,
+    "loss": 28.777,
+    "backward": 52.163,
+    "unscale": 0.236,
+    "grad": 0.001,
+    "step": 1.55,
+    "ema": 0.112,
+    "report": 4.486
+  }
+}

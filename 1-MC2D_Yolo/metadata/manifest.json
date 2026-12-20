@@ -1,0 +1,21 @@
+{
+  "experiment": "EXP-001",
+  "source": "dataset/Ego3DHands_dynamic",
+  "frames_per_video": 500,
+  "target_frame": [
+    2,
+    499
+  ],
+  "version": 1,
+  "initial_uv_lock_sha256": "5d8a2c272e184fd9202b247d1eaf5b5c6f6092cd23d3435535ca9c5588db55e3",
+  "recipe": {
+    "1-MC2D_Yolo/config/dataset.yaml": "49623f58acaa42372e375f1bd21c6bd97e9754a93f28fcee35333aa813684458",
+    "1-MC2D_Yolo/metadata/split.json": "09f98c91f5f0d286540fdf400d16e5a68eaeea813c5eaad6224726f29c9fd828",
+    "common/__init__.py": "7d5912da1371081a5deb088ab8561fbf79442e1618bd104dd443f3c1b1a099d1",
+    "common/bayer.py": "d3eb647163b8f7f2ef59b00742aedbd2db07b573c3b2769909ebe102c90147d5",
+    "common/grayscale.py": "3fa2c844f9152fe38120d961343e416eca3881d926992e3146c476940dedb5a5",
+    "common/image_utils.py": "d44c39799b58382e9db102612147da78b439816fc9caf0140dfd82602bd459ff",
+    "1-MC2D_Yolo/scripts/prepare_dataset.py": "e47b4e1e7a57f715d3e327520c1aca568a003d5d45b98137cb896a3e7e3c5780",
+    "1-MC2D_Yolo/scripts/experiment.py": "2af353b4c8567048c49b0bc94616ae9acfc97163d91babd7f5de085ea29fe522"
+  }
+}

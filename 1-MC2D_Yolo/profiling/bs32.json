@@ -1,0 +1,22 @@
+{
+  "mode": "bs32",
+  "batch": 32,
+  "n": 32,
+  "accumulate": 2,
+  "ms": 125.641,
+  "images_s": 254.69,
+  "peak_mib": 3660,
+  "scale": 128.0,
+  "host_and_stream_ms": {
+    "wait": 0.003,
+    "transfer": 0.133,
+    "forward": 23.27,
+    "loss": 30.648,
+    "backward": 50.046,
+    "unscale": 0.437,
+    "grad": 0.872,
+    "step": 2.196,
+    "ema": 0.146,
+    "report": 17.874
+  }
+}

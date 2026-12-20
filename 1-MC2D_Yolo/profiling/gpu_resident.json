@@ -1,0 +1,22 @@
+{
+  "mode": "gpu_resident",
+  "batch": 16,
+  "n": 60,
+  "accumulate": 3,
+  "ms": 106.853,
+  "images_s": 149.74,
+  "peak_mib": 1813,
+  "scale": 256.0,
+  "host_and_stream_ms": {
+    "wait": 0.003,
+    "transfer": 0.109,
+    "forward": 20.827,
+    "loss": 28.819,
+    "backward": 50.255,
+    "unscale": 0.23,
+    "grad": 0.473,
+    "step": 1.517,
+    "ema": 0.1,
+    "report": 4.505
+  }
+}

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 535" width="1120" height="535" role="img" aria-labelledby="title desc"><title id="title">WSL2での学習速度と起動時の負担</title><desc id="desc">学習の処理速度は大きいほど速く、最初の1024枚の時間は短いほど起動時の負担が小さい。</desc><rect width="100%" height="100%" fill="#f8fafc"/><g font-family="'Segoe UI','Yu Gothic UI','Noto Sans CJK JP',sans-serif" fill="#152e42">
+<text x="30" y="42" font-size="25" font-weight="700" fill="#152e42" text-anchor="start">WSL2での学習速度と起動時の負担</text>
+<text x="30" y="71" font-size="15" font-weight="500" fill="#667c91" text-anchor="start">YOLO26n-Pose    /    RTX 5070 Ti    /    RGB 512 × 512    /    AMP    /    8 workers</text>
+<text x="30" y="113" font-size="16" font-weight="700" fill="#152e42" text-anchor="start">条件</text>
+<text x="322" y="113" font-size="16" font-weight="700" fill="#152e42" text-anchor="start">学習速度（枚/秒）</text>
+<text x="778" y="113" font-size="16" font-weight="700" fill="#152e42" text-anchor="start">最初の1,024枚（秒）</text>
+<path d="M 322 152 L 322 463" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="322" y="143" font-size="12" font-weight="400" fill="#667c91" text-anchor="middle">0</text>
+<path d="M 412 152 L 412 463" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="412" y="143" font-size="12" font-weight="400" fill="#667c91" text-anchor="middle">100</text>
+<path d="M 502 152 L 502 463" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="502" y="143" font-size="12" font-weight="400" fill="#667c91" text-anchor="middle">200</text>
+<path d="M 592 152 L 592 463" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="592" y="143" font-size="12" font-weight="400" fill="#667c91" text-anchor="middle">300</text>
+<path d="M 682 152 L 682 463" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="682" y="143" font-size="12" font-weight="400" fill="#667c91" text-anchor="middle">400</text>
+<path d="M 778 152 L 778 463" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="778" y="143" font-size="12" font-weight="400" fill="#667c91" text-anchor="middle">0</text>
+<path d="M 827 152 L 827 463" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="827" y="143" font-size="12" font-weight="400" fill="#667c91" text-anchor="middle">50</text>
+<path d="M 876 152 L 876 463" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="876" y="143" font-size="12" font-weight="400" fill="#667c91" text-anchor="middle">100</text>
+<path d="M 925 152 L 925 463" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="925" y="143" font-size="12" font-weight="400" fill="#667c91" text-anchor="middle">150</text>
+<path d="M 974 152 L 974 463" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="974" y="143" font-size="12" font-weight="400" fill="#667c91" text-anchor="middle">200</text>
+<path d="M 1023 152 L 1023 463" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="1023" y="143" font-size="12" font-weight="400" fill="#667c91" text-anchor="middle">250</text>
+<text x="30" y="172" font-size="16" font-weight="700" fill="#667c91" text-anchor="start">C</text>
+<text x="63" y="172" font-size="15" font-weight="600" fill="#152e42" text-anchor="start">コンパイルなし</text>
+<text x="290" y="172" font-size="14" font-weight="500" fill="#667c91" text-anchor="end">B16</text>
+<rect x="322" y="155" width="151.57578459507988" height="22" fill="#667c91" rx="3"/><rect x="778" y="155" width="10.263791427820214" height="22" fill="#667c91" rx="3"/>
+<text x="694" y="172" font-size="16" font-weight="700" fill="#667c91" text-anchor="start">168.4</text>
+<text x="1038" y="172" font-size="16" font-weight="700" fill="#667c91" text-anchor="start">10.5</text>
+<text x="30" y="228" font-size="16" font-weight="700" fill="#087c67" text-anchor="start">D</text>
+<text x="63" y="228" font-size="15" font-weight="600" fill="#152e42" text-anchor="start">コンパイルなし</text>
+<text x="290" y="228" font-size="14" font-weight="500" fill="#667c91" text-anchor="end">B64</text>
+<rect x="322" y="211" width="351.7467483766506" height="22" fill="#087c67" rx="3"/><rect x="778" y="211" width="8.094237477059995" height="22" fill="#087c67" rx="3"/>
+<text x="694" y="228" font-size="16" font-weight="700" fill="#087c67" text-anchor="start">390.8</text>
+<text x="1038" y="228" font-size="16" font-weight="700" fill="#087c67" text-anchor="start">8.3</text>
+<text x="30" y="284" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">E</text>
+<text x="63" y="284" font-size="15" font-weight="600" fill="#152e42" text-anchor="start">default</text>
+<text x="290" y="284" font-size="14" font-weight="500" fill="#667c91" text-anchor="end">B64</text>
+<rect x="322" y="267" width="331.2701074079843" height="22" fill="#22618c" rx="3"/><rect x="778" y="267" width="83.73246872270018" height="22" fill="#22618c" rx="3"/>
+<text x="694" y="284" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">368.1</text>
+<text x="1038" y="284" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">85.4</text>
+<text x="30" y="340" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">F</text>
+<text x="63" y="340" font-size="15" font-weight="600" fill="#152e42" text-anchor="start">reduce-overhead</text>
+<text x="290" y="340" font-size="14" font-weight="500" fill="#667c91" text-anchor="end">B64</text>
+<rect x="322" y="323" width="347.2121540550695" height="22" fill="#22618c" rx="3"/><rect x="778" y="323" width="78.2489761572401" height="22" fill="#22618c" rx="3"/>
+<text x="694" y="340" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">385.8</text>
+<text x="1038" y="340" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">79.8</text>
+<text x="30" y="396" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">G</text>
+<text x="63" y="396" font-size="15" font-weight="600" fill="#152e42" text-anchor="start">max-autotune</text>
+<text x="290" y="396" font-size="14" font-weight="500" fill="#667c91" text-anchor="end">B64</text>
+<rect x="322" y="379" width="334.938254383309" height="22" fill="#22618c" rx="3"/><rect x="778" y="379" width="211.30784971968015" height="22" fill="#22618c" rx="3"/>
+<text x="694" y="396" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">372.2</text>
+<text x="1038" y="396" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">215.6</text>
+<text x="30" y="452" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">H</text>
+<text x="63" y="452" font-size="13" font-weight="600" fill="#152e42" text-anchor="start">max-autotune-no-cudagraphs</text>
+<text x="290" y="452" font-size="14" font-weight="500" fill="#667c91" text-anchor="end">B64</text>
+<rect x="322" y="435" width="316.40227896699355" height="22" fill="#22618c" rx="3"/><rect x="778" y="435" width="202.16563827054023" height="22" fill="#22618c" rx="3"/>
+<text x="694" y="452" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">351.6</text>
+<text x="1038" y="452" font-size="16" font-weight="700" fill="#22618c" text-anchor="start">206.3</text>
+<path d="M 30 478 L 1090 478" fill="none" stroke="#d9e0e6" stroke-width="1"/>
+<text x="30" y="509" font-size="15" font-weight="500" fill="#667c91" text-anchor="start">B はバッチサイズ。学習速度は最初の1,024枚を除いた6,144枚の平均。検証・保存時間は含まない。</text>
+</g></svg>

@@ -1,0 +1,22 @@
+{
+  "mode": "real64_repeat",
+  "batch": 64,
+  "n": 32,
+  "accumulate": 1,
+  "ms": 206.612,
+  "images_s": 309.76,
+  "peak_mib": 6637,
+  "scale": 128.0,
+  "host_and_stream_ms": {
+    "wait": 0.132,
+    "transfer": 0.304,
+    "forward": 21.913,
+    "loss": 65.182,
+    "backward": 67.565,
+    "unscale": 1.131,
+    "grad": 1.462,
+    "step": 4.417,
+    "ema": 0.305,
+    "report": 44.188
+  }
+}

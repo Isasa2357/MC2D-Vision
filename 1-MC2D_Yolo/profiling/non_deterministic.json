@@ -1,0 +1,22 @@
+{
+  "mode": "non_deterministic",
+  "batch": 16,
+  "n": 32,
+  "accumulate": 4,
+  "ms": 105.908,
+  "images_s": 151.07,
+  "peak_mib": 2033,
+  "scale": 64.0,
+  "host_and_stream_ms": {
+    "wait": 0.003,
+    "transfer": 0.115,
+    "forward": 20.703,
+    "loss": 27.189,
+    "backward": 51.037,
+    "unscale": 0.181,
+    "grad": 0.358,
+    "step": 1.186,
+    "ema": 0.078,
+    "report": 5.042
+  }
+}

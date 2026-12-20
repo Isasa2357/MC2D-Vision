@@ -1,0 +1,22 @@
+{
+  "mode": "profiled",
+  "batch": 16,
+  "n": 3,
+  "accumulate": 3,
+  "ms": 164.864,
+  "images_s": 97.05,
+  "peak_mib": 1813,
+  "scale": 256.0,
+  "host_and_stream_ms": {
+    "wait": 0.137,
+    "transfer": 1.253,
+    "forward": 32.489,
+    "loss": 47.349,
+    "backward": 75.655,
+    "unscale": 0.29,
+    "grad": 0.813,
+    "step": 2.783,
+    "ema": 0.111,
+    "report": 3.961
+  }
+}

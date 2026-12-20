@@ -1,0 +1,9 @@
+# Raw traces and per-step measurements stay on the machine that ran them.
+trace.json
+*.log
+*.csv
+!wsl_compile/summary.csv
+# Keep comparison reports, omit individual CUDA Graph run dumps.
+cuda_graph/*.json
+!cuda_graph/*comparison.json
+!cuda_graph/onset.json

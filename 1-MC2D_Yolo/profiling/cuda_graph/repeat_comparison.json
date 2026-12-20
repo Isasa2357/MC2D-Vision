@@ -1,0 +1,94 @@
+{
+  "left": "repeat_eager",
+  "right": "repeat_graph",
+  "format": "rgb",
+  "steps": 224,
+  "images": 14336,
+  "replays": [
+    0,
+    224
+  ],
+  "checked_steps": [
+    1,
+    2,
+    10,
+    16,
+    32,
+    100,
+    224
+  ],
+  "snapshot_differences": {
+    "predictions": [
+      32,
+      100,
+      224
+    ],
+    "scaled_grad": [
+      32,
+      100,
+      224
+    ],
+    "grad": [
+      32,
+      100,
+      224
+    ],
+    "weights": [
+      32,
+      100,
+      224
+    ],
+    "buffers": [
+      32,
+      100,
+      224
+    ],
+    "adamw": [
+      32,
+      100,
+      224
+    ],
+    "ema": [
+      32,
+      100,
+      224
+    ]
+  },
+  "step_differences": {
+    "loss_bits": {
+      "count": 197,
+      "first": 28
+    }
+  },
+  "max_abs_loss_diff": 25.615478515625,
+  "same_validation": null,
+  "updates": [
+    [],
+    []
+  ],
+  "timings": {
+    "repeat_eager": {
+      "blocks": 4,
+      "steady_images_s": 393.79556544793587,
+      "train_s": [],
+      "val_s": [],
+      "capture_s": 0,
+      "train_images_s": null,
+      "train_val_s": null,
+      "max_allocated_mib": null,
+      "max_reserved_mib": null
+    },
+    "repeat_graph": {
+      "blocks": 4,
+      "steady_images_s": 409.8020956451404,
+      "train_s": [],
+      "val_s": [],
+      "capture_s": 3.0554130809996423,
+      "train_images_s": null,
+      "train_val_s": null,
+      "max_allocated_mib": null,
+      "max_reserved_mib": null
+    }
+  },
+  "all_checked_equal": false
+}

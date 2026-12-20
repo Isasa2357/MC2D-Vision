@@ -1,0 +1,9 @@
+# Keep the conversion recipe byte-stable across clones.
+*.py text eol=lf
+*.sh text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+uv.lock text eol=lf
+/*-MC2D_*/metadata/*.json text eol=lf
+# The original video split is hashed with CRLF by prepare_dataset.py.
+/*-MC2D_*/metadata/split.json -text !eol

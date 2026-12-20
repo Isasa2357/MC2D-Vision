@@ -1,0 +1,22 @@
+{
+  "mode": "bs16_repeat",
+  "batch": 16,
+  "n": 32,
+  "accumulate": 4,
+  "ms": 106.642,
+  "images_s": 150.04,
+  "peak_mib": 2033,
+  "scale": 64.0,
+  "host_and_stream_ms": {
+    "wait": 0.003,
+    "transfer": 0.109,
+    "forward": 20.777,
+    "loss": 28.715,
+    "backward": 50.352,
+    "unscale": 0.175,
+    "grad": 0.351,
+    "step": 1.141,
+    "ema": 0.077,
+    "report": 4.926
+  }
+}

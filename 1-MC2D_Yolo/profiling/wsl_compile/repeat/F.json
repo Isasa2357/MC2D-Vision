@@ -1,0 +1,66 @@
+{
+  "case": "F",
+  "batch": 64,
+  "mode": "reduce-overhead",
+  "accumulation": 1,
+  "setup_s": 10.055527717999894,
+  "first_batch_s": 75.97453982999991,
+  "first_compute_s": 74.76079389300003,
+  "warm_s": 78.76534339999988,
+  "warm_steps": 16,
+  "steady_steps": 96,
+  "images_s": 384.503965959769,
+  "ms": 166.44821813540509,
+  "blocks_images_s": [
+    383.40741931939084,
+    383.76789741550454,
+    386.3499491775447
+  ],
+  "data_wait_ms": 0.16419028124185311,
+  "peak_mib": 657.15185546875,
+  "reserved_mib": 5898.0,
+  "cold_peak_mib": 4750.71875,
+  "loss_finite": true,
+  "initial_loss": 417.1571044921875,
+  "last_loss": 440.9673156738281,
+  "steady_grad_nonfinite": 0,
+  "updates": 111.0,
+  "steady_updates": 96,
+  "scale": 128.0,
+  "order_sha256": "9366e65f703ea46b5bfd934908e65b214e620077e65dad5e424d34bc9935a83c",
+  "torch": "2.16.0+cu132",
+  "ultralytics": "8.4.250",
+  "triton": "3.9.0",
+  "device": "NVIDIA GeForce RTX 5070 Ti",
+  "channels_last": true,
+  "counters": {
+    "frames": {
+      "total": 1,
+      "ok": 1
+    },
+    "stats": {
+      "calls_captured": 651,
+      "unique_graphs": 1
+    },
+    "aot_autograd": {
+      "total": 1,
+      "autograd_cache_miss": 1,
+      "ok": 1,
+      "autograd_cache_saved": 1
+    },
+    "inductor": {
+      "pattern_matcher_count": 223,
+      "pattern_matcher_nodes": 350,
+      "fxgraph_cache_miss": 2,
+      "async_compile_cache_miss": 838,
+      "extern_calls": 604,
+      "async_compile_cache_hit": 419,
+      "triton_bundler_save_kernel": 5504,
+      "triton_bundler_save_static_autotuner": 2,
+      "benchmarking.InductorBenchmarker.benchmark": 499,
+      "benchmarking.InductorBenchmarker.benchmark_gpu": 499,
+      "cudagraph_recorded_non_static_inputs": 12
+    },
+    "graph_break": {}
+  }
+}

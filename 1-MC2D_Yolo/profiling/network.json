@@ -1,0 +1,6 @@
+{
+  "eager_ms": 49.21492083425013,
+  "replay_ms": 30.261924999649636,
+  "eager_repeat_ms": 49.39084166592996,
+  "first_grad_close": true
+}

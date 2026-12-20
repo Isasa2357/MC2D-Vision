@@ -1,0 +1,22 @@
+{
+  "mode": "bs64",
+  "batch": 64,
+  "n": 32,
+  "accumulate": 1,
+  "ms": 196.802,
+  "images_s": 325.2,
+  "peak_mib": 6926,
+  "scale": 64.0,
+  "host_and_stream_ms": {
+    "wait": 0.003,
+    "transfer": 0.147,
+    "forward": 21.093,
+    "loss": 59.147,
+    "backward": 64.632,
+    "unscale": 0.726,
+    "grad": 1.403,
+    "step": 4.331,
+    "ema": 0.295,
+    "report": 45.007
+  }
+}

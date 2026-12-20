@@ -1,0 +1,32 @@
+{
+  "mode": "real64_events",
+  "batch": 64,
+  "n": 24,
+  "accumulate": 1,
+  "ms": 204.138,
+  "images_s": 313.51,
+  "peak_mib": 6637,
+  "scale": 128.0,
+  "host_and_stream_ms": {
+    "wait": 0.188,
+    "transfer": 0.276,
+    "forward": 20.994,
+    "loss": 65.708,
+    "backward": 66.446,
+    "unscale": 0.699,
+    "grad": 1.52,
+    "step": 4.461,
+    "ema": 0.318,
+    "report": 43.504,
+    "stream_wait": 0.135,
+    "stream_transfer": 2.154,
+    "stream_forward": 46.969,
+    "stream_loss": 37.9,
+    "stream_backward": 115.26,
+    "stream_unscale": 0.045,
+    "stream_grad": 0.307,
+    "stream_step": 0.36,
+    "stream_ema": 0.069,
+    "stream_report": 0.914
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "steps": 3,
+  "kernels_per_batch": 5841.333333333333,
+  "kernel_median_us": 1.408,
+  "fraction_under_5us": 0.8001597808719471,
+  "sum_kernel_ms_per_batch": 34.75999899999973,
+  "stream_sync_per_batch": 102.0,
+  "sections": {
+    "transfer": {
+      "kernel_ms": 0.18553866666666669,
+      "kernels": 2.0,
+      "stream_sync": 0.0
+    },
+    "step": {
+      "kernel_ms": 0.06558033333333331,
+      "kernels": 7.666666666666667,
+      "stream_sync": 0.0
+    },
+    "grad": {
+      "kernel_ms": 0.01335466666666667,
+      "kernels": 6.333333333333333,
+      "stream_sync": 0.0
+    },
+    "ema": {
+      "kernel_ms": 0.02054433333333333,
+      "kernels": 0.6666666666666666,
+      "stream_sync": 0.0
+    },
+    "report": {
+      "kernel_ms": 0,
+      "kernels": 0.0,
+      "stream_sync": 6.0
+    },
+    "loss": {
+      "kernel_ms": 2.911117666666664,
+      "kernels": 1566.0,
+      "stream_sync": 88.0
+    },
+    "backward": {
+      "kernel_ms": 22.102882999999714,
+      "kernels": 3166.0,
+      "stream_sync": 8.0
+    },
+    "unscale": {
+      "kernel_ms": 0.010389666666666667,
+      "kernels": 1.6666666666666667,
+      "stream_sync": 0.0
+    },
+    "forward": {
+      "kernel_ms": 9.450590666666685,
+      "kernels": 1091.0,
+      "stream_sync": 0.0
+    }
+  },
+  "top_gpu_ops_ms": {
+    "aten::convolution_backward": 11.546681999999986,
+    "aten::cudnn_convolution": 5.059117333333334,
+    "aten::cudnn_batch_norm_backward": 4.609754666666667,
+    "aten::cudnn_batch_norm": 2.463334666666665,
+    "aten::copy_": 1.9126903333333272,
+    "aten::silu_backward": 1.2056430000000011,
+    "aten::cat": 1.11286,
+    "aten::add_": 1.0785403333333317,
+    "aten::sum": 0.7192949999999996,
+    "aten::mm": 0.7170969999999997,
+    "aten::mul": 0.5460666666666673,
+    "aten::silu": 0.5391666666666679
+  }
+}

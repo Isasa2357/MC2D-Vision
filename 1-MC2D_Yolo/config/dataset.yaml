@@ -1,0 +1,15 @@
+# WSL2 の Linux ファイルシステム。原本と実験別の生成物をこの下に置く。
+data_root: ~/datasets/MC2D
+source: dataset/Ego3DHands_dynamic
+frames_per_video: 500
+split_seed: 42
+size: 512
+padding: 114
+box_margin: 0.15
+representations: [rgb, gray1, gray3, bayer1, bayer3]
+main_early_stopping: {min_epochs: 30, patience: 30}
+stages:
+  smoke: {train: 2, val: 1, epochs: 10}
+  pilot: {train: 8, val: 2, epochs: 50}
+  main:  {train: 90, val: 10, epochs: 300}
+  test:  {test: 10}
