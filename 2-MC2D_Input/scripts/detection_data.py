@@ -31,7 +31,11 @@ class Images(Dataset):
 
 def collate(batch):
     images, ids, labels = zip(*batch)
-    return torch.stack(images).permute(0, 3, 1, 2), ids, labels
+    # Never send tensors owned by Images.labels directly through the worker queue.
+    # PyTorch shares their storage in place, retaining one FD per cached image.
+    # Each batch owns a fresh storage. Views preserve image order and empty targets.
+    targets = torch.cat(labels, dim=0).split([len(t) for t in labels])
+    return torch.stack(images).permute(0, 3, 1, 2), ids, targets
 
 
 def dataset(run, base, manifest, classes, split, *, diagnostics=False):

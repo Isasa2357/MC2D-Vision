@@ -143,3 +143,28 @@ class DiagnosticTest(unittest.TestCase):
             self.assertAlmostEqual(row["input/cos12"], 1., places=5)
             np.testing.assert_array_equal(np.load(job.weights / "input_layer/epoch_019.npy"),
                                           layer.numpy())
+
+
+class BatchStorageTest(unittest.TestCase):
+    def test_worker_targets_use_batch_storage_not_cached_storage(self):
+        import torch
+        from detection_data import collate
+        pixels = torch.zeros(4, 4, 3, dtype=torch.uint8)
+        labels = [torch.arange(10).view(2, 5).float(), torch.empty(0, 5), torch.ones(1, 5)]
+        batch = [(pixels, index, boxes) for index, boxes in enumerate(labels)]
+        _, ids, targets = collate(batch)
+        self.assertEqual(ids, (0, 1, 2))
+        self.assertEqual(len(targets), len(labels))
+        for actual, expected in zip(targets, labels):
+            self.assertTrue(torch.equal(actual, expected))
+        cached = {t.untyped_storage().data_ptr() for t in labels}
+        shared = {t.untyped_storage().data_ptr() for t in targets}
+        self.assertEqual(len(shared), 1)
+        self.assertTrue(cached.isdisjoint(shared))
+
+    def test_all_empty_batch(self):
+        import torch
+        from detection_data import collate
+        pixels = torch.zeros(4, 4, 3, dtype=torch.uint8)
+        _, _, targets = collate([(pixels, i, torch.empty(0, 5)) for i in range(3)])
+        self.assertEqual([tuple(t.shape) for t in targets], [(0, 5)] * 3)

@@ -278,7 +278,7 @@ class Tee:
         return getattr(self.stream, key)
 
 
-# Known compatible code hashes from 20b921d and the distributed logging patch.
+# Known compatible releases with unchanged training state and update rules.
 LEGACY = {
     "scripts/detection_data.py": "2dd975988e45b7901e395b9fab7b562cff151df7fa37dd5393bce93d2b5d3741",
     "scripts/metrics.py": "c82d93d4ef36640495f46ebc02d9777499ae6831504ba99b680ad3ce47901d77",
@@ -295,7 +295,14 @@ LOGGING_PATCH = {
     "scripts/runs.py": "916762f6e2fce46d94bae92e3785b1995290eadad079af1080bb134e4a7470c7",
     "scripts/train.py": "92ba7078085b9f1c08d36f06cac0f5b4e25375328c5ee51475909def11f99abe",
 }
-COMPATIBLE_CODES = (LEGACY, LOGGING_PATCH)
+
+# a255c84 stored the same labels but shared their long-lived storage with workers.
+BEFORE_FD_FIX = {
+    **LOGGING_PATCH,
+    "scripts/runs.py": "2f40c115dd304f4d6ceee970eb4b84aa565214d7afe41afea64d7a01126f24ea",
+    "scripts/train.py": "ded0866a5d33a3487ba4f7088a2c0806b7f9104041e6c7855ae6614328d8de5d",
+}
+COMPATIBLE_CODES = (LEGACY, LOGGING_PATCH, BEFORE_FD_FIX)
 
 
 def execute(run, args):
