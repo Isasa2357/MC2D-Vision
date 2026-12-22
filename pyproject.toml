@@ -3,11 +3,14 @@ name = "mc2d"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "faster-coco-eval>=1.6.7,<2",
     "numpy",
     "opencv-python",
     "pyyaml",
+    "scipy>=1.14",
     "torch",
     "torchvision",
+    "transformers>=4.57,<5",
     "ultralytics>=8.4,<9",
 ]
 

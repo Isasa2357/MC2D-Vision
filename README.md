@@ -2,11 +2,25 @@
 
 **Multi-Channel 2D Representations for Spatiotemporal Visual Recognition**
 
-RGB 画像 1 枚と同じ 3 チャンネルに、色と時間の情報をどう収めると、現在の手指の位置をより正確に推定できるかを調べる研究プロジェクトです。MC2D は、複数の画像平面をチャンネル方向に重ね、1 枚の 2 次元画像としてモデルに入力する表現です。
+Bayer 画像を Vision NN に直接入力したときの認識性能と、過去フレームをチャンネル方向に重ねたときの効果を調べる研究プロジェクトです。MC2D は、複数の画像平面をチャンネル方向に重ね、1 枚の 2 次元画像としてモデルに入力する表現です。
 
-[実験計画書](1-MC2D_Yolo/doc/実験計画書.md) · [全 54 回の個別コマンド](1-MC2D_Yolo/doc/学習コマンド.md) · [データ確認結果](1-MC2D_Yolo/doc/Ego3DHands_データ確認.md) · [今後の実験候補](doc/今後の実験候補.md)
+## 研究テーマと実験の対応
 
-## EXP-001　手の姿勢推定
+| フォルダ | 内容 |
+|---|---|
+| [1-MC2D_Yolo](1-MC2D_Yolo/doc/実験計画書.md) | Ego3DHands と YOLO26n-Pose による基礎実験。既存の学習・再開手順と保存先を維持 |
+| [2-MC2D_Input](2-MC2D_Input/) | 入力表現の効果を検証する共通の実験用フォルダ。学習スクリプト・データ・重み・ログを 2 課題で共用 |
+
+- [EXP-001　Bayer 直接入力の効果](2-MC2D_Input/analysis/EXP-001_Bayer/) では、単時刻の RGB、Gray、Bayer を比較します。
+- [EXP-002　時間情報の追加効果](2-MC2D_Input/analysis/EXP-002_Temporal/) では、現在の Bayer 画像に過去 2 枚を加えたときの検出精度の変化を調べます。
+
+旧計画の EXP-001 は `1-MC2D_Yolo` の基礎実験を指します。新しい 2 課題の [共通実験条件](2-MC2D_Input/doc/共通実験条件.md) と [スクリプトの配置](2-MC2D_Input/scripts/) は `2-MC2D_Input` にまとめました。キャッシュの導入や Bayer 向けモデル構造の検討は [今後の研究テーマ](doc/今後の実験候補.md) として分けます。
+
+## 基礎実験　Ego3DHands による手の姿勢推定
+
+以下のデータ準備と学習手順は `1-MC2D_Yolo` 用です。
+
+[実験計画書](1-MC2D_Yolo/doc/実験計画書.md) · [全 54 回の個別コマンド](1-MC2D_Yolo/doc/学習コマンド.md) · [データ確認結果](1-MC2D_Yolo/doc/Ego3DHands_データ確認.md)
 
 Ego3DHands Dynamic の画像を 512 × 512 × 3 に変換し、YOLO26n-Pose で時刻 `t` の手を検出して片手あたり 21 関節を推定します。Gray は輝度画像、Bayer は RGB 画像から生成した疑似 RGGB モザイクです。
 
