@@ -12,7 +12,7 @@ from runs import ROOT, Run, check, cli, digest, inputs, lock, no_fill_enabled, r
 
 
 def plan(args):
-    return [Run(dataset, model, fmt, seed, args.size, args.smoke)
+    return [Run(dataset, model, fmt, seed, args.size, args.smoke, args.batch)
             for seed, dataset, model, fmt in product(
                 args.seeds, args.datasets, args.models, args.formats)]
 
@@ -36,6 +36,8 @@ def command(args, job, step):
            "--dataset", job.dataset, "--model", job.model, "--format", job.format,
            "--size", str(job.size), "--seed", str(job.seed), "--device", args.device,
            "--workers", str(args.workers), "--data-root", str(args.data_root)]
+    if not job.smoke:
+        cmd.extend(["--batch", str(job.batch_size)])
     if no_fill_enabled(job.model, args.no_fill):
         cmd.append("--no-fill")
     if job.smoke:
@@ -81,7 +83,7 @@ def queue(args, jobs, guard=None):
             archive_selected(jobs)
     print(f"{len(jobs)} conditions | device={args.device} | size={args.size}", flush=True)
     if args.no_fill:
-        print("--no-fill applies to YOLO26n only. YOLOS-Tiny keeps default memory fill.", flush=True)
+        print("--no-fill applies to YOLO26n/s/m only. YOLOS-Tiny keeps default memory fill.", flush=True)
     for i, job in enumerate(jobs, 1):
         if guard is None and args.fresh:
             step = "fresh" if job.results.exists() or job.weights.exists() else "start"

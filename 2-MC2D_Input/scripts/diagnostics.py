@@ -12,7 +12,7 @@ from runs import atomic, check, save_json
 
 
 def input_layer(model, run):
-    if run.model == "yolo26n":
+    if run.is_yolo:
         return model.model[0].conv.weight
     return model.vit.embeddings.patch_embeddings.projection.weight
 
@@ -39,7 +39,7 @@ def samples(run, epoch, images, ids, targets, entries):
             check(cv2.imwrite(str(folder / f"ch{j}.png"), plane), "Cannot write channel image")
         for cls, x, y, w, h in targets[i].tolist():
             left, top, right, bottom = np.rint(np.array(
-                [x-w/2, y-h/2, x+w/2, y+h/2]) * run.size).astype(int)
+                [x-w/2, y-h/2, x+w/2, y+h/2]) * np.tile(arr.shape[1:][::-1], 2)).astype(int)
             cv2.rectangle(bgr, (left, top), (right, bottom), (0, 255, 0), 1)
             cv2.putText(bgr, str(int(cls)), (left, max(top, 10)), cv2.FONT_HERSHEY_SIMPLEX,
                         .35, (0, 255, 255), 1, cv2.LINE_AA)

@@ -7,9 +7,9 @@
 | [EXP-001　Bayer 直接入力](analysis/EXP-001_Bayer/) | 1 枚の Bayer 画像で RGB にどこまで近づけるか。Gray と比べて何が変わるか。 | `rgb`、`gray1`、`bayer1` |
 | [EXP-002　時間情報の追加](analysis/EXP-002_Temporal/) | 過去 2 枚の Bayer 画像を加えると現在時刻の検出精度は変わるか。 | `bayer1`、`bayer3`。RGB は参考値 |
 
-**探索は 2 データセット × 2 モデル × 4 入力形式 × 3 seed で計 48 回を予定する。** EXP-001 の 36 回のうち `bayer1` と `rgb` の結果を EXP-002 でも使い、`bayer3` の 12 回を追加する。探索・本学習ともに全層を Scratch で初期化する。同じデータセット・モデル・入力解像度・seed では、全入力形式を[同一の初期重み](doc/共通実験条件.md#scratch-と初期重みの共有)から独立に学習する。単時刻の学習済み重みは 3 時刻の初期化に使わない。
+**[共通実験計画](doc/共通実験条件.md) は UA-DETRAC 全動画と MOTSynth 全動画、YOLO26n・s・m、4 形式、2 seed（0、1）の計 48 回。** 全サイズで入力 672 × 384、batch 32、全層 Scratch を採用する。同じデータセット・サイズ・解像度・seed の全形式で[初期重み](doc/共通実験条件.md#scratch-と初期重みの共有)を共有する。両課題で共通の結果を再利用し、サイズに伴う入力形式間の差の変化を分析する。
 
-[AnimalTrack](metadata/animaltrack/) は動物種別の 10 クラス、[MOTSynth](metadata/motsynth/) は歩行者 1 クラスを扱う。AnimalTrack は 1 回の学習で 10 種すべてを扱う。
+[UA-DETRAC](doc/UA-DETRAC全動画_RGB.md) は車両 4 クラス、[MOTSynth](doc/MOTSynth全動画_RGB.md) は歩行者 1 クラス。YOLOS-Tiny と D-FINE-S は予備実験として保管する。
 
 [データセット作成・検査の手順](doc/データセット作成.md) に、WSL の実行コマンド、出力先、教師ラベルの仕様をまとめた。
 

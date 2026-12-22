@@ -8,15 +8,15 @@ from contextlib import redirect_stdout
 from io import StringIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from runs import lock, Run, SETTINGS, DATASETS, MODELS, FORMATS
-from train import rates, stop_reason
+from runs import lock, Run, SETTINGS, DATASETS, MODELS, YOLO_MODELS, FORMATS
+from train import stop_reason
 from train_all import plan, queue
 
 
 class PolicyTest(unittest.TestCase):
     def test_grid(self):
-        args = argparse.Namespace(datasets=DATASETS, models=MODELS, formats=FORMATS,
-                                  seeds=[0, 1, 2], size=384, smoke=False)
+        args = argparse.Namespace(datasets=DATASETS, models=YOLO_MODELS, batch=32, formats=FORMATS,
+                                  seeds=[0, 1], size=384, smoke=False)
         jobs = plan(args)
         self.assertEqual(len(jobs), 48)
         self.assertEqual(len({j.name for j in jobs}), 48)
@@ -24,6 +24,48 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual([j.format for j in jobs[:4]], list(FORMATS))
         self.assertNotEqual(jobs[0].initial, Run("animaltrack", "yolo26n", "rgb", 0, 512).initial)
         self.assertNotEqual(jobs[0].results, Run("animaltrack", "yolo26n", "rgb", 0, 384, True).results)
+
+    def test_full_scale_cli(self):
+        from runs import cli, single
+        from train_all import command
+        argv = ["train_all.py", "--dry-run"]
+        with patch.object(sys, "argv", argv):
+            args = cli(queue=True)
+        jobs = plan(args)
+        self.assertEqual(len(jobs), 48)
+        self.assertEqual({j.seed for j in jobs}, {0, 1})
+        self.assertEqual({j.dataset for j in jobs}, {"motsynth_full", "ua_detrac_full"})
+        self.assertEqual({j.model for j in jobs}, {"yolo26n", "yolo26s", "yolo26m"})
+        self.assertEqual(len({j.results for j in jobs}), 48)
+        self.assertEqual(len({j.initial for j in jobs}), 12)
+        for job in jobs:
+            self.assertEqual(job.settings["batch"], 32)
+            self.assertTrue(job.name.endswith("_bs32"))
+            self.assertEqual(job.yolo_yaml, job.model + ".yaml")
+            self.assertEqual(job.settings["trainer"], "ultralytics")
+            self.assertEqual(job.settings["eval_weights"], "ema")
+        for job in jobs[:12:4]:
+            with patch.object(sys, "argv", command(args, job, "resume")[2:]):
+                parsed = cli()
+            self.assertEqual(single(parsed), job)
+            self.assertTrue(parsed.resume)
+            with patch.object(sys, "argv", ["evaluate.py", "--model", job.model, "--size", "672x384",
+                                          "--format", job.format, "--dataset", job.dataset]):
+                self.assertEqual(single(cli(evaluation=True)), job)
+        with patch.object(sys, "argv", ["train.py", "--dataset", "ua_detrac_full", "--model",
+                                        "yolo26n", "--format", "rgb", "--batch", "64"]):
+            default = single(cli())
+        self.assertNotIn("batch_size", default.record)
+        self.assertEqual(default.settings["batch"], 64)
+        self.assertEqual(default.name, "native_ua_detrac_full_yolo26n_672x384_stride2_dt1_scratch_seed0_rgb")
+        current = Run("ua_detrac_full", "yolo26n", "rgb", 0, "672x384")
+        self.assertEqual(current, next(j for j in jobs if j.group == default.group))
+        self.assertEqual(default.initial, current.initial)
+        self.assertNotEqual(default.weights, current.weights)
+        for model in MODELS:
+            with patch.object(sys, "argv", ["train.py", "--dataset", "motsynth_full", "--model", model,
+                                            "--format", "rgb"]):
+                self.assertEqual(single(cli()).settings["batch"], 32)
 
     def test_launch_and_dry_run(self):
         job = Run("animaltrack", "yolo26n", "rgb", 0)
@@ -71,7 +113,7 @@ class PolicyTest(unittest.TestCase):
         from runs import cli
         from train_all import command
         for model in MODELS:
-            expected = model == "yolo26n"
+            expected = model in ("yolo26n", "yolo26s", "yolo26m")
             argv = ["train.py", "--dataset", "motsynth", "--format", "rgb",
                     "--model", model, "--no-fill"]
             with patch.object(sys, "argv", argv), redirect_stdout(StringIO()):
@@ -89,16 +131,6 @@ class PolicyTest(unittest.TestCase):
         self.assertIsNone(stop_reason(SETTINGS, 35, 21))
         self.assertEqual(stop_reason(SETTINGS, 36, 21), "box_patience")
         self.assertEqual(stop_reason(SETTINGS, 300, 299), "max_epochs")
-
-    def test_schedule(self):
-        opt = argparse.Namespace(param_groups=[dict(role="decay"), dict(role="bias")])
-        rates(opt, SETTINGS, 1, 0, 10)
-        self.assertEqual([g["lr"] for g in opt.param_groups], [0., .1])
-        rates(opt, SETTINGS, 4, 0, 10)
-        self.assertAlmostEqual(opt.param_groups[1]["lr"], .001, places=6)
-        rates(opt, SETTINGS, 300, 0, 10)
-        self.assertAlmostEqual(opt.param_groups[0]["lr"], .00001)
-
 
 class MetricsTest(unittest.TestCase):
     def test_crowd_miss_and_perfect(self):

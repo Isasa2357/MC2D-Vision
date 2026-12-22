@@ -11,7 +11,7 @@ from runs import check
 
 
 @torch.inference_mode()
-def detect(net, run, batches, device, *, losses=None):
+def detect(net, run, batches, device, *, losses=None, observer=None):
     net.eval()
     results = []
     sums = {}
@@ -19,7 +19,10 @@ def detect(net, run, batches, device, *, losses=None):
     for images, ids, labels in batches:
         x = images.to(device, non_blocking=True).float().div_(255)
         parts = {} if losses is not None else None
-        pred = predict(net, run, x, labels, parts).cpu().numpy()
+        output = predict(net, run, x, labels, parts)
+        if observer is not None:
+            observer(output, x, ids, labels)
+        pred = output.cpu().numpy()
         if parts is not None:
             seen += len(images)
             for k, value in parts.items():
@@ -27,7 +30,7 @@ def detect(net, run, batches, device, *, losses=None):
         check(np.isfinite(pred).all(), "Non-finite prediction")
         for image_id, rows in zip(ids, pred):
             rows = rows[rows[:, 4] >= run.settings["conf"]]
-            rows[:, :4] = rows[:, :4].clip(0, run.size)
+            rows[:, :4] = rows[:, :4].clip(0, (run.width, run.height, run.width, run.height))
             rows[:, 2:4] -= rows[:, :2]
             for x, y, w, h, score, label in rows.tolist():
                 if w > 0 and h > 0:

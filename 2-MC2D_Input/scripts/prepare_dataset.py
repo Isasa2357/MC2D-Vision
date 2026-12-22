@@ -12,20 +12,32 @@ import cv2
 import yaml
 
 from datasets.sources import (
-    DATASETS, ROOT, SPLITS, categories, check_source, load, require, selection, sha256,
+    DATASETS as VIDEO_DATASETS, ROOT, SPLITS, categories as video_categories,
+    check_source, load, require, selection, sha256,
 )
-from input_data import MODES, coco_chunks, convert, video_hash
+from datasets import ua_detrac
+from input_data import MODES, coco_chunks, convert, convert_frames, video_hash
+
+DATASETS = {**VIDEO_DATASETS, "ua_detrac": "UA-DETRAC"}
 
 HOME = Path.home() / "datasets" / "MC2D"
 
 
+def categories(dataset):
+    return ua_detrac.categories() if dataset == "ua_detrac" else video_categories(dataset)
+
+
+def dataset_name(value):
+    return "ua_detrac" if value.lower() in ("ua-detrac", "uadetrac") else value.lower()
+
+
 def args_for(verify):
     parser = argparse.ArgumentParser(description="Verify converted images" if verify else __doc__)
-    parser.add_argument("--dataset", required=True, type=str.lower, choices=DATASETS)
+    parser.add_argument("--dataset", required=True, type=dataset_name, choices=DATASETS)
     parser.add_argument("--size", type=int, choices=(384, 512), default=384)
     parser.add_argument("--format", choices=("all", *MODES), default="all")
     parser.add_argument("--workers", "-j", type=int, default=min(os.cpu_count() or 1, 4))
-    parser.add_argument("--source", type=Path, help="Original AnimalTrack or MOTSynth folder")
+    parser.add_argument("--source", type=Path, help="Original dataset folder")
     parser.add_argument("--output-root", type=Path, default=HOME / ROOT.name / "dataset")
     parser.add_argument("--sample", type=int, metavar="N",
                         help="Only first N targets of each video, under a separate sample_N folder")
@@ -73,6 +85,9 @@ def recipe(args, videos):
     files = [Path(__file__), ROOT / "scripts/input_data.py",
              ROOT / "scripts/datasets/sources.py", ROOT / "scripts/datasets/animaltrack.py",
              *(ROOT.parent / "common" / name for name in ("bayer.py", "grayscale.py", "image_utils.py"))]
+    if args.dataset == "ua_detrac":
+        files += [ROOT / "scripts/datasets/ua_detrac.py",
+                  *(ua_detrac.META / name for name in ("checksums.sha256", "sequences.csv", "split.json"))]
     return dict(dataset=args.dataset, size=args.size, dt=1, sample=args.sample,
                 opencv=cv2.__version__, classes=categories(args.dataset),
                 code={p.relative_to(ROOT.parent).as_posix(): sha256(p) for p in files},
@@ -86,8 +101,11 @@ def record_path(out, video):
 
 def process(args, index, video):
     cv2.setNumThreads(1)
-    check_source(video)
+    if args.dataset != "ua_detrac":
+        check_source(video)
     if getattr(args, "dry_run", False):
+        if args.dataset == "ua_detrac":
+            ua_detrac.annotations(video)
         return "source OK", None
     out = args.out
     record = record_path(out, video)
@@ -107,8 +125,16 @@ def process(args, index, video):
 
     deep = getattr(args, "deep", False)
     if pending or deep:
-        generated, hashes = convert(video, index, args.size, args.sample, out,
-                                    args.modes if deep else pending, compare=deep)
+        modes = args.modes if deep else pending
+        if args.dataset == "ua_detrac":
+            generated, hashes = convert_frames(
+                video, index, args.size, args.sample, out, modes, deep,
+                ua_detrac.WIDTH, ua_detrac.HEIGHT, video.frames, ua_detrac.annotations(video),
+                lambda n: ua_detrac.read_frame(video, n))
+            if not args.sample:
+                require(generated["meta"]["boxes"] == video.positives, f"Lost targets: {video.name}")
+        else:
+            generated, hashes = convert(video, index, args.size, args.sample, out, modes, compare=deep)
         publish(record, [encode(generated)], args.verify)
         for mode in pending:
             count = generated["meta"]["samples"]
@@ -164,6 +190,20 @@ def finalize(args, videos, results):
         print(base / "data.yaml")
 
 
+def check_recipe(config, current, verify):
+    # Old MP4 datasets retain the recipe from their original conversion. Allow
+    # checking/resuming only the known pre-JPEG revision, with all other keys unchanged.
+    if config.exists() and current["dataset"] in VIDEO_DATASETS:
+        saved = load(config)
+        legacy = {
+            f"{ROOT.name}/scripts/prepare_dataset.py": "08dae25aecc4a4dde845f11f63d0824afd9995ca7cf0be91f6ec4a1d56181747",
+            f"{ROOT.name}/scripts/input_data.py": "5156291b200c15eb8da7feebd2e0c1fd7cc7ac9fea2528ec1723be37b34c7be2",
+        }
+        if saved == dict(current, code={**current["code"], **legacy}):
+            current = saved
+    publish(config, [encode(current)], verify)
+
+
 def run(args, videos):
     dry = getattr(args, "dry_run", False)
     if not dry:
@@ -171,7 +211,7 @@ def run(args, videos):
         config = out / "recipe.json"
         if not config.exists():
             require(not any(out.iterdir()), f"Refusing to write into unrelated directory: {out}")
-        publish(config, [encode(recipe(args, videos))], args.verify)
+        check_recipe(config, recipe(args, videos), args.verify)
     results = {}
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         jobs = {pool.submit(process, args, i, v): v for i, v in enumerate(videos)}
@@ -190,7 +230,8 @@ def run(args, videos):
 
 def main(verify=False):
     args = args_for(verify)
-    videos = selection(args.dataset, args.source)
+    videos = (ua_detrac.selection(args.source) if args.dataset == "ua_detrac"
+              else selection(args.dataset, args.source))
     print(f"Source: {args.source}\nOutput: {args.out}\n"
           f"Formats: {', '.join(args.modes)} | workers={args.workers}", flush=True)
     if getattr(args, "dry_run", False):

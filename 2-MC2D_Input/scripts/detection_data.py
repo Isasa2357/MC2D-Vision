@@ -11,7 +11,7 @@ from runs import check, digest, read
 class Images(Dataset):
     def __init__(self, base, run, split, items, labels):
         self.root = base / run.format / "images"
-        self.size = run.size
+        self.shape = (run.height, run.width, 3)
         self.entries = [(i["id"], i["file_name"]) for i in items]
         self.labels = labels
 
@@ -22,7 +22,7 @@ class Images(Dataset):
         image_id, name = self.entries[index]
         path = self.root / name
         frame = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
-        if frame is None or frame.shape != (self.size, self.size, 3) or frame.dtype != np.uint8:
+        if frame is None or frame.shape != self.shape or frame.dtype != np.uint8:
             raise ValueError(f"Bad input: {path}")
         # For bayer3 this restores t-2,t-1,t in the model's three channels.
         pixels = torch.from_numpy(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
@@ -45,7 +45,7 @@ def dataset(run, base, manifest, classes, split, *, diagnostics=False):
     check(data["categories"] == classes, "COCO categories differ from recipe")
     images = data["images"]
     expected = sum(v["samples"] for v in manifest["videos"] if v["split"] == split)
-    check(len(images) == expected and all(i["width"] == i["height"] == run.size
+    check(len(images) == expected and all(i["width"] == run.width and i["height"] == run.height
                                          and i["file_name"].startswith(split + "/")
                                          for i in images), f"Wrong images: {path}")
     if run.smoke:
@@ -60,9 +60,8 @@ def dataset(run, base, manifest, classes, split, *, diagnostics=False):
             if obj["iscrowd"]:
                 continue
             x, y, w, h = obj["bbox"]
-            size = run.size
             labels.setdefault(obj["image_id"], []).append(
-                [obj["category_id"] - 1, (x + w/2)/size, (y + h/2)/size, w/size, h/size])
+                [obj["category_id"] - 1, (x + w/2)/run.width, (y + h/2)/run.height, w/run.width, h/run.height])
         labels = {k: torch.tensor(v, dtype=torch.float32) for k, v in labels.items()}
     if split == "train":
         if not diagnostics:

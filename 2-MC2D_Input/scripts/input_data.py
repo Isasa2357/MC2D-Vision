@@ -89,54 +89,62 @@ def convert(video, index, size, limit, output, modes, compare=False):
             boxes = mot_boxes(video, count, width, height)
         else:
             boxes = animal_boxes(video, count)
-        stop = min(count, limit + 2) if limit else count
-        paths = {m: dirs(output / m, video) for m in modes}
-        if not compare:
-            for images, labels in paths.values():
-                for folder in (images, labels):
-                    folder.mkdir(parents=True, exist_ok=True)
-        digests = {m: hashlib.sha256() for m in modes}
-        history = deque(maxlen=3)
-        records, annotations = [], []
-        for frame in range(1, stop + 1):
-            ok, bgr = cap.read()
-            if not ok or bgr.shape != (height, width, 3):
-                raise ValueError(f"Decode error: {video.name} frame {frame}")
-            # The same RGB geometry is used for all four outputs, before RGGB sampling.
-            rgb, scale, offset = letterbox(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), size)
-            history.append(rggb(rgb))
-            if frame < 3:
-                continue
-            image_id = index * 1_000_000 + frame
-            label, objects = detection_labels(boxes.get(frame, ()), width, height,
-                                              scale, offset, size, image_id)
-            annotations.extend(objects)
-            name = f"{frame:06d}"
-            records.append(dict(id=image_id, width=size, height=size, video=video.name,
-                                frame_n=frame, t=frame - 1,
-                                file_name=f"{video.split}/{video.name}/{name}.png"))
-            for mode, array in images_at_t(rgb, history, modes):
-                images, labels = paths[mode]
-                img_path = images / (name + ".png")
-                txt_path = labels / (name + ".txt")
-                # Both PIL RGB and Ultralytics with its BGR->RGB flip see [t-2, t-1, t].
-                bgr_out = cv2.cvtColor(array, cv2.COLOR_RGB2BGR)
-                if compare:
-                    actual = cv2.imread(str(img_path), cv2.IMREAD_UNCHANGED)
-                    require(np.array_equal(actual, bgr_out), f"Pixel mismatch: {img_path}")
-                    require(txt_path.read_bytes() == label, f"Label mismatch: {txt_path}")
-                else:
-                    ok, png = cv2.imencode(".png", bgr_out, [cv2.IMWRITE_PNG_COMPRESSION, 1])
-                    if not ok:
-                        raise OSError(f"PNG encoding failed: {img_path}")
-                    img_path.write_bytes(png)
-                    txt_path.write_bytes(label)
-                    update_hash(digests[mode], png)
-                    update_hash(digests[mode], label)
-        if stop == count:
+        result = convert_frames(video, index, size, limit, output, modes, compare,
+                                width, height, count, boxes, lambda _: cap.read()[1])
+        if (not limit or limit + 2 >= count):
             require(not cap.read()[0], f"Unexpected extra frames: {video.movie}")
+        return result
     finally:
         cap.release()
+
+
+def convert_frames(video, index, size, limit, output, modes, compare,
+                   width, height, count, boxes, read_frame):
+    """Apply identical geometry, time ordering, output formats and checks to JPEG and video."""
+    stop = min(count, limit + 2) if limit else count
+    paths = {m: dirs(output / m, video) for m in modes}
+    if not compare:
+        for images, labels in paths.values():
+            for folder in (images, labels):
+                folder.mkdir(parents=True, exist_ok=True)
+    digests = {m: hashlib.sha256() for m in modes}
+    history = deque(maxlen=3)
+    records, annotations = [], []
+    for frame in range(1, stop + 1):
+        bgr = read_frame(frame)
+        if bgr is None or bgr.shape != (height, width, 3):
+            raise ValueError(f"Decode error: {video.name} frame {frame}")
+        # The same RGB geometry is used for all four outputs, before RGGB sampling.
+        rgb, scale, offset = letterbox(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), size)
+        history.append(rggb(rgb))
+        if frame < 3:
+            continue
+        image_id = index * 1_000_000 + frame
+        label, objects = detection_labels(boxes.get(frame, ()), width, height,
+                                          scale, offset, size, image_id)
+        annotations.extend(objects)
+        name = f"{frame:06d}"
+        records.append(dict(id=image_id, width=size, height=size, video=video.name,
+                            frame_n=frame, t=frame - 1,
+                            file_name=f"{video.split}/{video.name}/{name}.png"))
+        for mode, array in images_at_t(rgb, history, modes):
+            images, labels = paths[mode]
+            img_path = images / (name + ".png")
+            txt_path = labels / (name + ".txt")
+            # Both PIL RGB and Ultralytics with its BGR->RGB flip see [t-2, t-1, t].
+            bgr_out = cv2.cvtColor(array, cv2.COLOR_RGB2BGR)
+            if compare:
+                actual = cv2.imread(str(img_path), cv2.IMREAD_UNCHANGED)
+                require(np.array_equal(actual, bgr_out), f"Pixel mismatch: {img_path}")
+                require(txt_path.read_bytes() == label, f"Label mismatch: {txt_path}")
+            else:
+                ok, png = cv2.imencode(".png", bgr_out, [cv2.IMWRITE_PNG_COMPRESSION, 1])
+                if not ok:
+                    raise OSError(f"PNG encoding failed: {img_path}")
+                img_path.write_bytes(png)
+                txt_path.write_bytes(label)
+                update_hash(digests[mode], png)
+                update_hash(digests[mode], label)
     positives = sum(1 - a["iscrowd"] for a in annotations)
     meta = dict(video=video.name, split=video.split, frames=count, samples=len(records),
                 source_size=[width, height], scale=scale.tolist(), pad_xy=offset.tolist(),

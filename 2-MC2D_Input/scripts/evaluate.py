@@ -1,6 +1,5 @@
-"""Evaluate one best validation EMA on val or, explicitly, test."""
+"""Evaluate one best validation checkpoint on val or, explicitly, test."""
 
-from dataclasses import asdict
 import os
 
 from runs import cli, single, inputs, read, save_json, check, digest, state
@@ -21,12 +20,12 @@ def main():
     manifest, classes = inputs(run, args.data_root)
     best = torch.load(run.weights / "best.pt", map_location="cpu", weights_only=True)
     identity = best["identity"]
-    check(identity["run"] == asdict(run) and identity["classes"] == classes and
+    check(identity["run"] == run.record and identity["classes"] == classes and
           identity["manifest"] == digest(base / run.format / "manifest.json"),
           "Checkpoint does not match these data")
     device = torch.device(args.device)
     model = build(run, [c["name"] for c in classes])
-    model.load_state_dict(best["ema"], strict=True)
+    model.load_state_dict(best["model"], strict=True)
     model.to(device)
     images, truth = dataset(run, base, manifest, classes, args.split)
     predictions = detect(model, run, loader(images, run, args.workers, device), device)
