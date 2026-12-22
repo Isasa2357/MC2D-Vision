@@ -139,7 +139,10 @@ def cli(queue=False, evaluation=False):
         p.add_argument("--no-fill", action="store_true",
                        help="Disable filling of uninitialized memory for YOLO26n only")
         p.add_argument("--dry-run", action="store_true")
-        if not queue:
+        if queue:
+            p.add_argument("--fresh", action="store_true",
+                           help="Archive selected runs and start at epoch 1. Keep shared initial weights.")
+        else:
             p.add_argument("--resume", action="store_true")
     args = p.parse_args()
     if not queue and not evaluation and args.no_fill and not no_fill_enabled(args.model, args.no_fill):

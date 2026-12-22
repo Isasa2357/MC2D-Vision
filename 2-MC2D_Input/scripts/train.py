@@ -186,10 +186,7 @@ def train(args, run, info, manifest, classes):
     best_epoch, best_map, updates = 0, -1., 0
     if last.exists():
         ck = torch.load(last, map_location="cpu", weights_only=True)
-        valid = ck["identity"] == identity
-        if info.get("legacy_code") in COMPATIBLE_CODES:
-            valid |= ck["identity"] == dict(identity, code=info["legacy_code"])
-        check(valid, "Checkpoint belongs to another condition")
+        check(ck["identity"] == identity, "Checkpoint belongs to another condition")
         model.load_state_dict(ck["model"])
         ema.load_state_dict(ck["ema"])
         optimizer.load_state_dict(ck["optimizer"])
@@ -278,33 +275,6 @@ class Tee:
         return getattr(self.stream, key)
 
 
-# Known compatible releases with unchanged training state and update rules.
-LEGACY = {
-    "scripts/detection_data.py": "2dd975988e45b7901e395b9fab7b562cff151df7fa37dd5393bce93d2b5d3741",
-    "scripts/metrics.py": "c82d93d4ef36640495f46ebc02d9777499ae6831504ba99b680ad3ce47901d77",
-    "scripts/models/detectors.py": "f07dbae3f6cc0165b53e2fad0a61ff6851dfa7d226af321491b6d9708f3822b1",
-    "scripts/runs.py": "f5eeabe0e0ceecaf23b473fdfad15b5204b34e00a8b6748b0db10d71a0704946",
-    "scripts/train.py": "af0989a66df0d16951d2691a38ce03887d727c5cf5ae81823c7e1980dc322eb0",
-}
-
-LOGGING_PATCH = {
-    "scripts/detection_data.py": "75b30ecda0f373dcfe21f94e00dd6bd38b5d4135b7c61986c30bfc0cf112ec91",
-    "scripts/diagnostics.py": "c861f4173d839f266bf136853032b768c35cd6126ddeb3001c827b082f2ce5ee",
-    "scripts/metrics.py": "46d00d279300a37de58fef98d82b09b31f6f7a3187ab810e2eaca3a47d51e83e",
-    "scripts/models/detectors.py": "3b8c9f63bbf3e0874355c2307f90c1bb87db8934a3a5095c3d58abb5eefb7249",
-    "scripts/runs.py": "916762f6e2fce46d94bae92e3785b1995290eadad079af1080bb134e4a7470c7",
-    "scripts/train.py": "92ba7078085b9f1c08d36f06cac0f5b4e25375328c5ee51475909def11f99abe",
-}
-
-# a255c84 stored the same labels but shared their long-lived storage with workers.
-BEFORE_FD_FIX = {
-    **LOGGING_PATCH,
-    "scripts/runs.py": "2f40c115dd304f4d6ceee970eb4b84aa565214d7afe41afea64d7a01126f24ea",
-    "scripts/train.py": "ded0866a5d33a3487ba4f7088a2c0806b7f9104041e6c7855ae6614328d8de5d",
-}
-COMPATIBLE_CODES = (LEGACY, LOGGING_PATCH, BEFORE_FD_FIX)
-
-
 def execute(run, args):
     from contextlib import redirect_stdout, redirect_stderr
     from importlib.metadata import version
@@ -322,8 +292,6 @@ def execute(run, args):
                     manifest=digest(run.folder(args.data_root) / run.format / "manifest.json"))
     if step == "resume":
         info = read(run.info)
-        if info.get("code") in COMPATIBLE_CODES:
-            info.update(legacy_code=info["code"], code=code, legacy_epochs=info.get("epoch", 0))
         check(all(info[k] == v for k, v in identity.items()), "Changed script, manifest or settings")
     else:
         info = dict(**identity, attempts=[])

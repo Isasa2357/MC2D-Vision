@@ -1,6 +1,9 @@
 """Sequential queue: subprocess per condition, fail fast, safely restart."""
 
+from contextlib import ExitStack
 from itertools import product
+from pathlib import Path
+import tempfile
 import signal
 import subprocess
 import sys
@@ -54,14 +57,36 @@ def launch(cmd, guard):
         raise SystemExit(f"Queue stopped: train.py exited with code {status}")
 
 
+def archive_selected(jobs):
+    """Move only selected output folders, leaving shared scratch initialization intact."""
+    with ExitStack() as stack:
+        for job in jobs:
+            stack.enter_context(lock(job.root / ".runtime" / (job.name + ".lock")))
+        paths = [p for job in jobs for p in (job.results, job.weights) if p.exists()]
+        if not paths:
+            return
+        root = jobs[0].root
+        archive = Path(tempfile.mkdtemp(prefix="previous-", dir=root / ".runtime"))
+        print(f"Archiving previous outputs in {archive}", flush=True)
+        for path in paths:
+            dest = archive / path.relative_to(root)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            path.rename(dest)
+
+
 def queue(args, jobs, guard=None):
     if guard is not None:
         preflight(jobs, args.data_root)
+        if args.fresh:
+            archive_selected(jobs)
     print(f"{len(jobs)} conditions | device={args.device} | size={args.size}", flush=True)
     if args.no_fill:
         print("--no-fill applies to YOLO26n only. YOLOS-Tiny keeps default memory fill.", flush=True)
     for i, job in enumerate(jobs, 1):
-        step = state(job)
+        if guard is None and args.fresh:
+            step = "fresh" if job.results.exists() or job.weights.exists() else "start"
+        else:
+            step = state(job)
         print(f"[{i:02}/{len(jobs):02}] {step:6} {job.name}", flush=True)
         if guard is None:
             continue

@@ -30,7 +30,7 @@ class PolicyTest(unittest.TestCase):
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), \
              patch("train_all.preflight") as preflight, patch("train_all.launch") as launch, \
              patch("train_all.state", side_effect=["start", "resume", "skip"]):
-            args = argparse.Namespace(device="cuda:0", size=384, data_root=Path(tmp), workers=1, no_fill=False)
+            args = argparse.Namespace(device="cuda:0", size=384, data_root=Path(tmp), workers=1, no_fill=False, fresh=False)
             queue(args, [job])
             launch.assert_not_called()
             with lock(Path(tmp) / "queue.lock") as guard:
@@ -39,6 +39,27 @@ class PolicyTest(unittest.TestCase):
                 launch.assert_called_once()
                 self.assertIn("--resume", launch.call_args.args[0])
                 self.assertIs(launch.call_args.args[1], guard)
+
+    def test_fresh_preserves_other_runs_and_initial(self):
+        from train_all import archive_selected
+        with TemporaryDirectory() as tmp, patch("runs.ROOT", Path(tmp)), redirect_stdout(StringIO()):
+            job = Run("motsynth", "yolo26n", "rgb", 0)
+            other = Run("motsynth", "yolo26n", "bayer1", 0)
+            for path in (job.info, job.weights / "last.pt", other.info, job.initial):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("saved")
+            with lock(job.root / ".runtime" / (job.name + ".lock")):
+                with self.assertRaises(RuntimeError):
+                    archive_selected([job])
+            self.assertTrue(job.info.exists())
+            archive_selected([job])
+            self.assertFalse(job.results.exists())
+            self.assertFalse(job.weights.exists())
+            self.assertTrue(other.info.exists())
+            self.assertTrue(job.initial.exists())
+            backup, = (job.root / ".runtime").glob("previous-*")
+            self.assertEqual((backup / "weights" / job.name / "last.pt").read_text(), "saved")
+            self.assertEqual((backup / "results" / job.name / "run_info.json").read_text(), "saved")
 
     def test_opt_in(self):
         from train_all import command
