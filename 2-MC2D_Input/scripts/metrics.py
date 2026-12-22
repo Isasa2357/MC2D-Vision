@@ -11,12 +11,19 @@ from runs import check
 
 
 @torch.inference_mode()
-def detect(net, run, batches, device):
+def detect(net, run, batches, device, *, losses=None):
     net.eval()
     results = []
-    for images, ids, _ in batches:
+    sums = {}
+    seen = 0
+    for images, ids, labels in batches:
         x = images.to(device, non_blocking=True).float().div_(255)
-        pred = predict(net, run, x).cpu().numpy()
+        parts = {} if losses is not None else None
+        pred = predict(net, run, x, labels, parts).cpu().numpy()
+        if parts is not None:
+            seen += len(images)
+            for k, value in parts.items():
+                sums[k] = sums.get(k, 0) + value.float() * len(images)
         check(np.isfinite(pred).all(), "Non-finite prediction")
         for image_id, rows in zip(ids, pred):
             rows = rows[rows[:, 4] >= run.settings["conf"]]
@@ -26,6 +33,9 @@ def detect(net, run, batches, device):
                 if w > 0 and h > 0:
                     results.append(dict(image_id=image_id, category_id=int(label) + 1,
                                         bbox=[x, y, w, h], score=score))
+    if losses is not None:
+        losses.update({"val/" + k: float(value) / seen for k, value in sums.items()})
+        check(all(np.isfinite(v) for v in losses.values()), "Non-finite validation loss")
     return results
 
 

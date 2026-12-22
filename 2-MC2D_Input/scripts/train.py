@@ -69,7 +69,8 @@ def stop_reason(cfg, epoch, best):
 
 def save_csv(run, rows):
     with atomic(run.results / "results.csv") as f:
-        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
+        fields = list(dict.fromkeys(k for row in rows for k in row))
+        writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
 
@@ -80,7 +81,19 @@ def best_file(run, checkpoint):
                      {key: checkpoint[key] for key in ("identity", "epoch", "ema", "best_map")})
 
 
-def epoch_train(model, ema, optimizer, train, run, device, epoch, updates):
+def update_ema(ema, model, updates, cfg, pairs=None):
+    import torch
+    if pairs is None:
+        state = model.state_dict()
+        pairs = [(v, state[k]) for k, v in ema.state_dict().items() if v.is_floating_point()]
+    dest, source = zip(*pairs)
+    decay = cfg["ema"] * (1 - math.exp(-updates / cfg["ema_tau"]))
+    with torch.no_grad():
+        torch._foreach_lerp_(dest, source, 1 - decay)
+
+
+def epoch_train(model, ema, optimizer, train, run, device, epoch, updates, initial):
+    from diagnostics import channels, input_layer, samples, summarize
     import torch
     from models.detectors import criterion, loss_for
 
@@ -91,21 +104,28 @@ def epoch_train(model, ema, optimizer, train, run, device, epoch, updates):
     sums = {}
     seen = 0
     start = time.monotonic()
-    source = [v for v in model.state_dict().values() if v.is_floating_point()]
-    dest = [v for v in ema.state_dict().values() if v.is_floating_point()]
-    for step, (pixels, _, labels) in enumerate(train):
+    state = model.state_dict()
+    pairs = [(v, state[k]) for k, v in ema.state_dict().items() if v.is_floating_point()]
+    layer = input_layer(model, run)
+    gradients, norms = [], []
+    wait = 0.
+    tick = time.monotonic()
+    for step, (pixels, ids, labels) in enumerate(train):
+        wait += time.monotonic() - tick
         x = pixels.to(device, non_blocking=True).float().div_(255)
+        if step == 0:
+            samples(run, epoch, x, ids, labels, train.dataset.entries)
         rates(optimizer, cfg, epoch, step, len(train))
         optimizer.zero_grad(set_to_none=True)
         with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
             loss, parts = loss_for(model, run, x, labels)
         loss.backward()
+        gradients.append(channels(layer.grad).norm(dim=1))
         norm = torch.nn.utils.clip_grad_norm_(model.parameters(), cfg["clip"], error_if_nonfinite=True)
+        norms.append(norm.detach())
         optimizer.step()
         updates += 1
-        with torch.no_grad():
-            decay = cfg["ema"] * (1 - math.exp(-updates / cfg["ema_tau"]))
-            torch._foreach_lerp_(dest, source, 1 - decay)
+        update_ema(ema, model, updates, cfg, pairs)
         n = len(x)
         seen += n
         # Ultralytics returns a batch-scaled objective. Log its per-image equivalent.
@@ -114,12 +134,17 @@ def epoch_train(model, ema, optimizer, train, run, device, epoch, updates):
         for key, value in parts.items():
             sums[key] = sums.get(key, 0) + value.float() * n
         if (step+1) % 50 == 0 or step+1 == len(train):
+            text = " ".join(f"{k}={float(v)/seen:.4g}" for k, v in sums.items())
+            mem = torch.cuda.max_memory_allocated(device) / 2**30 if device.type == "cuda" else 0.
             print(f"  {epoch}/{cfg['epochs']} batch {step+1}/{len(train)} "
-                  f"loss={float(sums['loss'])/seen:.5f}", flush=True)
+                  f"{mem:.2f}GiB {text} instances={sum(map(len, labels))} size={run.size}", flush=True)
+        tick = time.monotonic()
     averages = {"train/" + k: float(v)/seen for k, v in sums.items()}
     check(all(map(math.isfinite, averages.values())), "Non-finite training statistics")
+    averages.update(summarize(run, epoch, layer, initial, gradients, norms))
     seconds = time.monotonic() - start
     return dict(**averages, updates=updates, train_s=seconds, images_s=seen/seconds,
+                data_wait_s=wait, train_images=seen, train_batches=len(train),
                 **{"lr/" + g["role"]: g["lr"] for g in optimizer.param_groups})
 
 
@@ -128,8 +153,9 @@ def train(args, run, info, manifest, classes):
     import torch
     from faster_coco_eval import COCO
     from detection_data import dataset, loader
-    from metrics import detect, metrics
-    from models.detectors import adamw
+    from metrics import detect, metrics, precision_recall
+    from models.detectors import adamw, criterion
+    from diagnostics import input_layer
 
     device = torch.device(args.device)
     if device.type == "cuda":
@@ -137,10 +163,12 @@ def train(args, run, info, manifest, classes):
         check(torch.cuda.is_bf16_supported(), "Training requires BF16 support on CUDA")
     torch.use_deterministic_algorithms(True, warn_only=True)
     torch.backends.cudnn.benchmark = False
+    torch.utils.deterministic.fill_uninitialized_memory = not args.no_fill
     random.seed(run.seed)
     cfg = run.settings
     base = run.folder(args.data_root)
     model, initial_hash = initialize(run, classes)
+    initial = input_layer(model, run).detach().cpu().clone()
     identity = dict(run=asdict(run), settings=cfg, classes=classes, initial=initial_hash,
                     manifest=info["manifest"], code=info["code"])
     check(info.get("initial_sha256", initial_hash) == initial_hash, "Changed initial file")
@@ -158,7 +186,10 @@ def train(args, run, info, manifest, classes):
     best_epoch, best_map, updates = 0, -1., 0
     if last.exists():
         ck = torch.load(last, map_location="cpu", weights_only=True)
-        check(ck["identity"] == identity, "Checkpoint belongs to another condition")
+        valid = ck["identity"] == identity
+        if info.get("legacy_code") in COMPATIBLE_CODES:
+            valid |= ck["identity"] == dict(identity, code=info["legacy_code"])
+        check(valid, "Checkpoint belongs to another condition")
         model.load_state_dict(ck["model"])
         ema.load_state_dict(ck["ema"])
         optimizer.load_state_dict(ck["optimizer"])
@@ -175,8 +206,13 @@ def train(args, run, info, manifest, classes):
     else:
         check(not info.get("epoch"), "Cannot resume without last.pt")
     print(f"{run.name}: verified initial={initial_hash}, starting epoch {len(rows)+1}", flush=True)
-    tr, _ = dataset(run, base, manifest, classes, "train")
-    va, truth = dataset(run, base, manifest, classes, "val")
+    tr, subset = dataset(run, base, manifest, classes, "train", diagnostics=True)
+    va, truth = dataset(run, base, manifest, classes, "val", diagnostics=True)
+    from detection_data import Images
+    probe = Images(base, run, "train", subset["images"], {})
+    probe_loader = loader(probe, run, min(args.workers, 2), device)
+    probe_gt = COCO(subset)
+    save_json(run.results / "train_probe.json", [v[0] for v in probe.entries])
     gt = COCO(truth)
     train_loader = loader(tr, run, args.workers, device, shuffle=True)
     val_loader = loader(va, run, min(args.workers, 4), device)
@@ -185,17 +221,27 @@ def train(args, run, info, manifest, classes):
         epoch = len(rows) + 1
         if device.type == "cuda":
             torch.cuda.reset_peak_memory_stats(device)
-        training = epoch_train(model, ema, optimizer, train_loader, run, device, epoch, updates)
+        started = now()
+        training = epoch_train(model, ema, optimizer, train_loader, run, device, epoch, updates, initial)
         updates = training["updates"]
         start = time.monotonic()
-        detections = detect(ema, run, val_loader, device)
-        scores = metrics(gt, detections)
+        criterion(ema, run, epoch)
+        losses = {}
+        detections = detect(ema, run, val_loader, device, losses=losses)
+        inferred = time.monotonic()
+        scores = metrics(gt, detections) | precision_recall(gt, detections) | losses
         del detections
         elapsed = time.monotonic() - start
+        probe_start = time.monotonic()
+        train_map = metrics(probe_gt, detect(ema, run, probe_loader, device))["map"]
+        probe_s = time.monotonic() - probe_start
         check(math.isfinite(scores["map"]), "Invalid validation AP")
         if scores["map"] > best_map:
             best_epoch, best_map = epoch, scores["map"]
         rows.append(dict(epoch=epoch, **training, **scores, val_s=elapsed,
+                         start_utc=started, end_utc=now(), train_probe_map=train_map, probe_s=probe_s,
+                         val_forward_loss_s=inferred-start, val_metrics_s=elapsed-(inferred-start),
+                         reserved_mib=torch.cuda.max_memory_reserved(device)/2**20 if device.type=="cuda" else 0,
                          peak_mib=torch.cuda.max_memory_allocated(device)/2**20 if device.type=="cuda" else 0))
         ck = dict(identity=identity, model=model.state_dict(), ema=ema.state_dict(),
                   optimizer=optimizer.state_dict(), history=rows, updates=updates,
@@ -207,7 +253,9 @@ def train(args, run, info, manifest, classes):
         save_csv(run, rows)
         info.update(epoch=epoch, best_epoch=best_epoch, best_map=best_map)
         save_json(run.info, info)
-        print(f"epoch={epoch} val mAP50-95={scores['map']:.5f} best={best_map:.5f} "
+        print(f"epoch={epoch} train probe mAP={train_map:.5f} val loss={losses['val/loss']:.4g} "
+              f"P={scores['precision']:.4f} R={scores['recall']:.4f} AP50={scores['ap50']:.5f} "
+              f"val mAP50-95={scores['map']:.5f} best={best_map:.5f} "
               f"@{best_epoch} train={training['train_s']:.1f}s val={elapsed:.1f}s", flush=True)
     info.update(epoch=len(rows), best_epoch=best_epoch, best_map=best_map, stop_reason=reason)
     info["hashes"] = {p.name: digest(p) for p in (
@@ -230,6 +278,26 @@ class Tee:
         return getattr(self.stream, key)
 
 
+# Known compatible code hashes from 20b921d and the distributed logging patch.
+LEGACY = {
+    "scripts/detection_data.py": "2dd975988e45b7901e395b9fab7b562cff151df7fa37dd5393bce93d2b5d3741",
+    "scripts/metrics.py": "c82d93d4ef36640495f46ebc02d9777499ae6831504ba99b680ad3ce47901d77",
+    "scripts/models/detectors.py": "f07dbae3f6cc0165b53e2fad0a61ff6851dfa7d226af321491b6d9708f3822b1",
+    "scripts/runs.py": "f5eeabe0e0ceecaf23b473fdfad15b5204b34e00a8b6748b0db10d71a0704946",
+    "scripts/train.py": "af0989a66df0d16951d2691a38ce03887d727c5cf5ae81823c7e1980dc322eb0",
+}
+
+LOGGING_PATCH = {
+    "scripts/detection_data.py": "75b30ecda0f373dcfe21f94e00dd6bd38b5d4135b7c61986c30bfc0cf112ec91",
+    "scripts/diagnostics.py": "c861f4173d839f266bf136853032b768c35cd6126ddeb3001c827b082f2ce5ee",
+    "scripts/metrics.py": "46d00d279300a37de58fef98d82b09b31f6f7a3187ab810e2eaca3a47d51e83e",
+    "scripts/models/detectors.py": "3b8c9f63bbf3e0874355c2307f90c1bb87db8934a3a5095c3d58abb5eefb7249",
+    "scripts/runs.py": "916762f6e2fce46d94bae92e3785b1995290eadad079af1080bb134e4a7470c7",
+    "scripts/train.py": "92ba7078085b9f1c08d36f06cac0f5b4e25375328c5ee51475909def11f99abe",
+}
+COMPATIBLE_CODES = (LEGACY, LOGGING_PATCH)
+
+
 def execute(run, args):
     from contextlib import redirect_stdout, redirect_stderr
     from importlib.metadata import version
@@ -242,15 +310,18 @@ def execute(run, args):
         raise SystemExit("Use --resume to continue this condition.")
     manifest, classes = inputs(run, args.data_root)
     code = {p.relative_to(ROOT).as_posix(): digest(p)
-            for p in sorted((ROOT / "scripts").rglob("*.py")) if p.name in {"runs.py", "train.py", "detectors.py", "metrics.py", "detection_data.py"}}
+            for p in sorted((ROOT / "scripts").rglob("*.py")) if p.name in {"runs.py", "train.py", "detectors.py", "metrics.py", "detection_data.py", "diagnostics.py"}}
     identity = dict(run=asdict(run), settings=run.settings, code=code,
                     manifest=digest(run.folder(args.data_root) / run.format / "manifest.json"))
     if step == "resume":
         info = read(run.info)
+        if info.get("code") in COMPATIBLE_CODES:
+            info.update(legacy_code=info["code"], code=code, legacy_epochs=info.get("epoch", 0))
         check(all(info[k] == v for k, v in identity.items()), "Changed script, manifest or settings")
     else:
         info = dict(**identity, attempts=[])
-    attempt = dict(start=now(), argv=sys.argv, python=sys.version, platform=platform.platform(),
+    attempt = dict(start=now(), fill_uninitialized_memory=not args.no_fill,
+                   deterministic_warn_only=True, argv=sys.argv, python=sys.version, platform=platform.platform(),
                    packages={p: version(p) for p in ("torch", "torchvision", "ultralytics",
                              "transformers", "scipy", "faster-coco-eval", "numpy", "opencv-python")})
     info["attempts"].append(attempt)
@@ -259,7 +330,10 @@ def execute(run, args):
     with (run.results / "console.log").open("a", buffering=1) as log, \
             redirect_stdout(Tee(sys.stdout, log)), redirect_stderr(Tee(sys.stderr, log)):
         try:
-            train(args, run, info, manifest, classes)
+            import torch
+            from diagnostics import gpu_log
+            with gpu_log(run, torch.device(args.device)):
+                train(args, run, info, manifest, classes)
             info["status"] = "completed"
         except BaseException as e:
             info["status"] = "interrupted" if isinstance(e, KeyboardInterrupt) else "failed"

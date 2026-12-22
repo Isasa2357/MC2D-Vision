@@ -5,7 +5,7 @@ import signal
 import subprocess
 import sys
 
-from runs import ROOT, Run, check, cli, digest, inputs, lock, read, state
+from runs import ROOT, Run, check, cli, digest, inputs, lock, no_fill_enabled, read, state
 
 
 def plan(args):
@@ -33,6 +33,8 @@ def command(args, job, step):
            "--dataset", job.dataset, "--model", job.model, "--format", job.format,
            "--size", str(job.size), "--seed", str(job.seed), "--device", args.device,
            "--workers", str(args.workers), "--data-root", str(args.data_root)]
+    if no_fill_enabled(job.model, args.no_fill):
+        cmd.append("--no-fill")
     if job.smoke:
         cmd.append("--smoke")
     if step == "resume":
@@ -56,6 +58,8 @@ def queue(args, jobs, guard=None):
     if guard is not None:
         preflight(jobs, args.data_root)
     print(f"{len(jobs)} conditions | device={args.device} | size={args.size}", flush=True)
+    if args.no_fill:
+        print("--no-fill applies to YOLO26n only. YOLOS-Tiny keeps default memory fill.", flush=True)
     for i, job in enumerate(jobs, 1):
         step = state(job)
         print(f"[{i:02}/{len(jobs):02}] {step:6} {job.name}", flush=True)

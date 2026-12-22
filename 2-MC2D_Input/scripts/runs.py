@@ -113,6 +113,10 @@ class Run:
         return data_root / self.dataset / str(self.size) / "dt1"
 
 
+def no_fill_enabled(model, requested):
+    return requested and model == "yolo26n"
+
+
 def cli(queue=False, evaluation=False):
     p = argparse.ArgumentParser()
     for key, options, cast, default in (
@@ -132,10 +136,15 @@ def cli(queue=False, evaluation=False):
     if evaluation:
         p.add_argument("--split", choices=("val", "test"), default="val")
     else:
+        p.add_argument("--no-fill", action="store_true",
+                       help="Disable filling of uninitialized memory for YOLO26n only")
         p.add_argument("--dry-run", action="store_true")
         if not queue:
             p.add_argument("--resume", action="store_true")
     args = p.parse_args()
+    if not queue and not evaluation and args.no_fill and not no_fill_enabled(args.model, args.no_fill):
+        print("--no-fill ignored for YOLOS-Tiny. Keeping default memory fill.")
+        args.no_fill = False
     args.data_root = args.data_root.expanduser().resolve()
     if str(args.device).isdigit():
         args.device = "cuda:" + args.device

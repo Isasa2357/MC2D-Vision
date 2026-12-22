@@ -30,7 +30,7 @@ class PolicyTest(unittest.TestCase):
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), \
              patch("train_all.preflight") as preflight, patch("train_all.launch") as launch, \
              patch("train_all.state", side_effect=["start", "resume", "skip"]):
-            args = argparse.Namespace(device="cuda:0", size=384, data_root=Path(tmp), workers=1)
+            args = argparse.Namespace(device="cuda:0", size=384, data_root=Path(tmp), workers=1, no_fill=False)
             queue(args, [job])
             launch.assert_not_called()
             with lock(Path(tmp) / "queue.lock") as guard:
@@ -39,6 +39,28 @@ class PolicyTest(unittest.TestCase):
                 launch.assert_called_once()
                 self.assertIn("--resume", launch.call_args.args[0])
                 self.assertIs(launch.call_args.args[1], guard)
+
+    def test_opt_in(self):
+        from train_all import command
+        args = argparse.Namespace(device="cuda:0", data_root=Path("/tmp"), workers=1, no_fill=True)
+        job = Run("animaltrack", "yolo26n", "rgb", 0)
+        self.assertIn("--no-fill", command(args, job, "resume"))
+
+    def test_no_fill_policy(self):
+        from runs import cli
+        from train_all import command
+        for model in MODELS:
+            expected = model == "yolo26n"
+            argv = ["train.py", "--dataset", "motsynth", "--format", "rgb",
+                    "--model", model, "--no-fill"]
+            with patch.object(sys, "argv", argv), redirect_stdout(StringIO()):
+                self.assertEqual(cli().no_fill, expected)
+            for step in ("start", "resume"):
+                args = argparse.Namespace(device="cuda:0", data_root=Path("/tmp"), workers=1, no_fill=True)
+                job = Run("motsynth", model, "rgb", 0)
+                self.assertEqual("--no-fill" in command(args, job, step), expected)
+                args.no_fill = False
+                self.assertNotIn("--no-fill", command(args, job, step))
 
     def test_stop(self):
         self.assertIsNone(stop_reason(SETTINGS, 29, 1))
@@ -82,3 +104,42 @@ class MetricsTest(unittest.TestCase):
         scores = metrics(gt, [dict(image_id=1, category_id=2, score=.99, bbox=[5, 5, 10, 10])])
         self.assertEqual(scores["ap_deer"], 0.)
         self.assertIsNone(scores["ap_rabbit"])
+
+
+class DiagnosticTest(unittest.TestCase):
+    def test_old_history_has_blanks(self):
+        from train import save_csv
+        import csv
+        with TemporaryDirectory() as tmp:
+            job = argparse.Namespace(results=Path(tmp))
+            save_csv(job, [dict(epoch=18, map=0.1), dict(epoch=19, map=0.2, precision=0.3)])
+            with (job.results / "results.csv").open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(rows[0]["precision"], "")
+            self.assertEqual(rows[1]["precision"], "0.3")
+
+    def test_capture_and_norms(self):
+        from diagnostics import samples, summarize
+        import numpy as np
+        import torch
+        import json
+        with TemporaryDirectory() as tmp:
+            job = argparse.Namespace(results=Path(tmp), weights=Path(tmp), format="bayer1",
+                                     settings=SETTINGS, size=8)
+            tensor = torch.full((1, 3, 8, 8), .5)
+            samples(job, 19, tensor, [20], [torch.empty(0, 5)], [(20, "test.png")])
+            folder = job.results / "input_samples/sample_000"
+            np.testing.assert_array_equal(np.load(folder / "input.npy"), tensor[0].numpy())
+            stats = json.loads((folder / "stats.json").read_text())
+            self.assertEqual(stats["epoch"], 19)
+            self.assertTrue(stats["same"])
+            self.assertIsNone(stats["correlation"][0][1])
+            layer = torch.ones(2, 3, 1, 1)
+            row = summarize(job, 19, layer, layer, [torch.ones(3), torch.zeros(3)],
+                            [torch.tensor(11.), torch.tensor(8.)])
+            self.assertEqual(row["clip_fraction"], .5)
+            self.assertEqual(row["input/ch2_delta"], 0.)
+            self.assertEqual(row["input/ch1_grad"], .5)
+            self.assertAlmostEqual(row["input/cos12"], 1., places=5)
+            np.testing.assert_array_equal(np.load(job.weights / "input_layer/epoch_019.npy"),
+                                          layer.numpy())

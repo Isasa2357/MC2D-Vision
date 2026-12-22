@@ -40,29 +40,43 @@ def criterion(model, run, epoch):
             model.criterion.update()
 
 
-def loss_for(model, run, images, labels):
+def targets_for(run, images, labels):
     """labels: per-image (class, cx, cy, w, h) in normalized coordinates."""
     if run.model == "yolo26n":
         rows = torch.cat(labels).to(images.device, non_blocking=True)
         ids = torch.cat([torch.full((len(t),), i) for i, t in enumerate(labels)])
-        batch = dict(img=images, batch_idx=ids.to(images.device, non_blocking=True),
+        return dict(img=images, batch_idx=ids.to(images.device, non_blocking=True),
                      cls=rows[:, :1], bboxes=rows[:, 1:])
-        loss, parts = model(batch)
-        return loss.sum(), {k: v.detach() for k, v in parts.items()}
-    targets = [{"class_labels": t[:, 0].long().to(images.device, non_blocking=True),
+    return [{"class_labels": t[:, 0].long().to(images.device, non_blocking=True),
                 "boxes": t[:, 1:].to(images.device, non_blocking=True)} for t in labels]
+
+
+def loss_for(model, run, images, labels):
+    targets = targets_for(run, images, labels)
+    if run.model == "yolo26n":
+        loss, parts = model(targets)
+        return loss.sum(), {k: v.detach() for k, v in parts.items()}
     out = model(pixel_values=images, labels=targets)
     return out.loss, {k: v.detach() for k, v in out.loss_dict.items()}
 
 
-def predict(model, run, images):
+def predict(model, run, images, labels=None, losses=None):
     """Return B x 100 x 6 (xyxy pixels, score, zero-based foreground ID)."""
+    targets = targets_for(run, images, labels) if losses is not None else None
     if run.model == "yolo26n":
-        pred = model(images)[0]
+        outputs = model(images)
+        if losses is not None:
+            total, parts = model.loss(targets, outputs)
+            losses.update(parts)
+            losses["loss"] = total.sum() / len(images)
+        pred = outputs[0]
         if pred.shape[-1] != 6:
             raise RuntimeError(f"Expected end-to-end YOLO output, got {pred.shape}")
         return pred.float()
-    result = model(pixel_values=images)
+    result = model(pixel_values=images, labels=targets)
+    if losses is not None:
+        losses.update(result.loss_dict)
+        losses["loss"] = result.loss
     scores, classes = result.logits.float().softmax(-1)[..., :-1].max(-1)
     boxes = box_convert(result.pred_boxes.float(), "cxcywh", "xyxy") * run.size
     return torch.cat((boxes, scores.unsqueeze(-1), classes.unsqueeze(-1)), dim=-1)

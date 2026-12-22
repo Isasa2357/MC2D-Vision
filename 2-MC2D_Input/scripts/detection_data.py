@@ -34,7 +34,7 @@ def collate(batch):
     return torch.stack(images).permute(0, 3, 1, 2), ids, labels
 
 
-def dataset(run, base, manifest, classes, split):
+def dataset(run, base, manifest, classes, split, *, diagnostics=False):
     path = base / "annotations" / f"instances_{split}.json"
     check(digest(path) == manifest["coco_sha256"][split], f"COCO hash mismatch: {path}")
     data = read(path)
@@ -51,7 +51,7 @@ def dataset(run, base, manifest, classes, split):
         selected = {i["id"] for i in images}
         data["annotations"] = [a for a in data["annotations"] if a["image_id"] in selected]
     labels = {}
-    if split == "train":
+    if split == "train" or diagnostics:
         for obj in data["annotations"]:
             if obj["iscrowd"]:
                 continue
@@ -60,7 +60,16 @@ def dataset(run, base, manifest, classes, split):
             labels.setdefault(obj["image_id"], []).append(
                 [obj["category_id"] - 1, (x + w/2)/size, (y + h/2)/size, w/size, h/size])
         labels = {k: torch.tensor(v, dtype=torch.float32) for k, v in labels.items()}
-    return Images(base, run, split, images, labels), data if split != "train" else None
+    if split == "train":
+        if not diagnostics:
+            data = None
+        else:
+            # Stable across input formats, seeds and architectures. Never subsample training.
+            stride = max(1, (len(images) + 543) // 544)
+            data["images"] = images[::stride]
+            keep = {i["id"] for i in data["images"]}
+            data["annotations"] = [a for a in data["annotations"] if a["image_id"] in keep]
+    return Images(base, run, split, images, labels), data
 
 
 def loader(ds, run, workers, device, shuffle=False):
